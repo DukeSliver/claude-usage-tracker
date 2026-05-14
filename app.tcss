@@ -1,0 +1,62 @@
+Screen {
+    layout: vertical;
+}
+
+/* TOP: Chart — full width, constrained height for landscape aspect ratio */
+#chart-panel {
+    width: 100%;
+    height: 18;
+    border: round $accent;
+}
+
+/* BOTTOM: Daily summary + Sessions list */
+#bottom {
+    layout: horizontal;
+    height: 1fr;
+}
+
+/* LEFT: Daily Summary */
+#daily-panel {
+    width: 22;
+    border: round $secondary;
+    padding: 0;
+}
+
+#daily-panel #daily-title {
+    background: $secondary;
+    color: $text;
+    text-style: bold;
+    width: 100%;
+    padding: 0 1;
+}
+
+#daily-panel #daily-stats {
+    padding: 0 1;
+    margin-top: 1;
+}
+
+#daily-panel #daily-window-label {
+    padding: 0 1;
+    margin-top: 1;
+}
+
+#daily-panel #hourly-sparkline {
+    margin: 1 1 0 1;
+    height: 4;
+}
+
+/* RIGHT: Sessions */
+#sessions-panel {
+    width: 1fr;
+    border: round $primary;
+    overflow-y: auto;
+    padding: 0;
+}
+
+#sessions-panel #sessions-title {
+    background: $primary;
+    color: $text;
+    text-style: bold;
+    width: 100%;
+    padding: 0 1;
+}
