@@ -20,8 +20,9 @@ def main() -> None:
     from data_store import DataStore
     store = DataStore()
 
-    from backfill import backfill_all
+    from backfill import backfill_all, seed_hook_session_ids
     count = backfill_all(claude_dir, store)
+    seed_hook_session_ids(claude_dir / "usage-log.jsonl", store)
     if count:
         print(f"Loaded {count} historical snapshots (~estimated costs) from JSONL files.")
     else:

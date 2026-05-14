@@ -14,6 +14,7 @@ from backfill import parse_jsonl_file, _parse_timestamp
 from data_store import DataStore, HookEntry, TokenSnapshot
 from panels.chart import ChartPanel
 from panels.daily import DailyPanel
+from panels.gauge import GaugePanel, compute_gauge_max, compute_aggregate_burn_rate
 from panels.sessions import SessionRow, SessionsPanel
 from pricing import cost_for_tokens, model_key
 from session_namer import get_cached_name, request_name_async
@@ -38,17 +39,22 @@ class ClaudeUsageApp(App):
         self._jsonl_mtimes: dict[Path, float] = {}
         self._naming_queue: queue.Queue = queue.Queue()
         self._named_sessions: set[str] = set()
+        self._gauge_max: float = 150.0
 
     def compose(self) -> ComposeResult:
         yield Header(show_clock=True)
         yield ChartPanel(id="chart-panel")
-        from textual.containers import Horizontal
+        from textual.containers import Horizontal, Vertical
         with Horizontal(id="bottom"):
-            yield DailyPanel(id="daily-panel")
+            with Vertical(id="left-col"):
+                yield GaugePanel(id="gauge-panel")
+                yield DailyPanel(id="daily-panel")
             yield SessionsPanel(id="sessions-panel")
         yield Footer()
 
     def on_mount(self) -> None:
+        self._gauge_max = compute_gauge_max(self.store)
+
         for sid, session in list(self.store.sessions.items()):
             cached = get_cached_name(sid)
             if cached:
@@ -81,6 +87,8 @@ class ClaudeUsageApp(App):
 
     def _refresh_all_panels(self) -> None:
         self._drain_naming_queue()
+        agg_rate = compute_aggregate_burn_rate(self.store)
+        self.query_one(GaugePanel).update_rate(agg_rate, self._gauge_max)
         self.query_one(SessionsPanel).refresh_sessions(self.store)
         self.query_one(ChartPanel).update_store(self.store)
         self.query_one(DailyPanel).refresh_daily(self.store)

@@ -1,11 +1,41 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from data_store import DataStore, TokenSnapshot
 from pricing import cost_for_tokens, model_key
+
+
+def seed_hook_session_ids(hook_log: Path, store: DataStore, hours: int = 24) -> None:
+    """Pre-populate store.hook_session_ids from entries in the last N hours.
+
+    The hook only fires for running Claude Code processes, so any session ID
+    that appears in the hook log within the window corresponds to a terminal
+    that was (or is) open.
+    """
+    if not hook_log.exists():
+        return
+    since = datetime.now(tz=timezone.utc) - timedelta(hours=hours)
+    try:
+        content = hook_log.read_bytes()
+    except OSError:
+        return
+    for raw in content.splitlines():
+        raw = raw.strip()
+        if not raw:
+            continue
+        try:
+            obj = json.loads(raw.decode("utf-8", errors="replace"))
+            sid = obj.get("session_id")
+            if not sid:
+                continue
+            ts = _parse_timestamp(obj.get("_ts", ""))
+            if ts >= since:
+                store.hook_session_ids.add(sid)
+        except Exception:
+            continue
 
 
 def backfill_all(claude_dir: Path, store: DataStore) -> int:

@@ -1,0 +1,92 @@
+# Burn rate gauge — scaling, limits, and visual behavior
+
+## Gauge max on first run
+
+The gauge max follows a three-state initialization:
+
+- **No history** (first ever launch, no session data): use **$150/hr** as the default max.
+- **Thin history** (fewer than 3 days of data or fewer than 50 API calls recorded): still use $150/hr. The percentile of a small sample is too noisy to trust.
+- **Enough history** (3+ days and 50+ API calls): calculate the **95th percentile of hourly burn rates** from the past 7 days and use that as the max.
+
+Calculate the starting max once at app launch. Do not recalculate it live — it should remain stable for the entire session except when the upward rescaling formula kicks in (see below).
+
+---
+
+## Upward rescaling when the current rate exceeds the max
+
+If the current burn rate exceeds the gauge max, rescale the gauge so the old max lands at roughly the **25% mark** of the new scale:
+
+```
+raw_new_max = current_rate / 0.25
+```
+
+Then round `raw_new_max` **up** to the nearest nice number using the Heckbert "Nice Numbers" approach (bases 1, 2, 2.5, 5 scaled by the appropriate power of 10). This ensures the max label is always a clean, readable value — never $173 or $312.
+
+Examples:
+- Current rate $25, old max $10 → raw = $100 → nice = **$100**
+- Current rate $68, old max $50 → raw = $272 → nice = **$300**
+- Current rate $180, old max $150 → raw = $720 → nice = **$750**
+
+After rescaling, the needle snaps to the correct position on the new scale (roughly the 25% mark). The max label updates to the new value.
+
+### Rescaling only goes up, never down
+
+Within a session, the gauge max is monotonically increasing. If the burn rate drops back down after a spike, the gauge max stays at the rescaled value. It does not shrink back to the old max.
+
+The only time the gauge max resets is on app restart, at which point it recalculates from fresh percentile data.
+
+---
+
+## Graphical treatment by zone
+
+Divide the gauge arc into three zones based on the fraction of the max:
+
+- **Green zone**: 0–50% of max
+- **Yellow zone**: 50–80% of max
+- **Red zone**: 80–100%+ of max
+
+The arc color gradient always maps green→yellow→red across the full arc regardless of which zone the needle is in — the zones are used for *behavioral* effects, not for recoloring the arc.
+
+### In the red zone (needle above 80%)
+
+When the needle enters the red zone, the filled portion of the arc should pulse subtly to signal that spend is high:
+
+**Bitmap mode (Kitty/Sixel/iTerm2)**: animate the red portion of the filled arc with a slow brightness oscillation — cycle between 100% and 80% opacity on a ~2 second loop. Keep it subtle; this is a warning, not an alarm.
+
+**Unicode mode**: cycle the cells in the red zone between two shades of red — the session's Coral (#E8564D) and a slightly brighter variant — on the same ~2 second loop. Achievable with a simple timer that alternates between two 24-bit color escape values.
+
+### When rescaling triggers
+
+When the current rate exceeds the max and the gauge rescales:
+
+**Bitmap mode**: briefly animate the gauge "zooming out." The needle sweeps from its pegged position at the top of the arc back to the new ~25% position over ~400ms. The max label fades out and the new value fades in simultaneously. This makes it visually clear that the scale changed rather than the spend dropped.
+
+**Unicode mode**: redraw the gauge with the new max and flash the max label once (invert its colors for one render cycle, then revert) to signal that the number changed.
+
+In both modes, after the rescale animation completes, resume normal rendering.
+
+---
+
+## Needle behavior at the max
+
+If the current rate is at exactly the max or slightly over (before the rescaling formula triggers), peg the needle at the far end of the arc — do not let it go past the arc boundary. The rescaling formula should trigger essentially immediately when the rate exceeds the max, so the pegged state should only last for at most one or two render cycles.
+
+---
+
+## Summary of gauge max state machine
+
+```
+App launch
+  → calculate starting max (no history → $150, thin history → $150, enough history → 95th percentile)
+  → set session_max = starting_max
+
+Each render cycle:
+  → if current_rate > session_max:
+      raw = current_rate / 0.25
+      session_max = round_up_to_nice(raw)
+      trigger rescale animation
+  → draw gauge with session_max as the upper bound
+
+App restart:
+  → recalculate from scratch
+```

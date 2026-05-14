@@ -109,6 +109,7 @@ class DataStore:
         self.hook_entries: list[HookEntry] = []
         self._seen_pairs: set[tuple[str, str]] = set()
         self._color_counter = 0
+        self.hook_session_ids: set[str] = set()  # sessions seen in hook log
 
     def assign_color(self, session_id: str) -> str:
         color = SESSION_COLOR_CYCLE[self._color_counter % len(SESSION_COLOR_CYCLE)]
@@ -147,6 +148,7 @@ class DataStore:
 
     def add_hook_entry(self, entry: HookEntry) -> None:
         self.hook_entries.append(entry)
+        self.hook_session_ids.add(entry.session_id)
         session = self.get_or_create_session(
             entry.session_id, entry.cwd
         )

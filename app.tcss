@@ -2,22 +2,33 @@ Screen {
     layout: vertical;
 }
 
-/* TOP: Chart — full width, constrained height for landscape aspect ratio */
+/* TOP: Chart — full width, landscape aspect ratio */
 #chart-panel {
     width: 100%;
     height: 18;
     border: round $accent;
 }
 
-/* BOTTOM: Daily summary + Sessions list */
+/* BOTTOM: left col (gauge + daily) + sessions */
 #bottom {
     layout: horizontal;
     height: 1fr;
 }
 
-/* LEFT: Daily Summary */
+#left-col {
+    width: 42;
+    layout: vertical;
+}
+
+/* Burn rate gauge */
+#gauge-panel {
+    height: 14;
+    border: round $warning;
+}
+
+/* Daily summary */
 #daily-panel {
-    width: 22;
+    height: 1fr;
     border: round $secondary;
     padding: 0;
 }
@@ -45,7 +56,7 @@ Screen {
     height: 4;
 }
 
-/* RIGHT: Sessions */
+/* Sessions list */
 #sessions-panel {
     width: 1fr;
     border: round $primary;
